@@ -44,6 +44,7 @@ type Scope struct {
 	Root       string   `json:"root"`
 	Extensions []string `json:"extensions"`
 	Exclude    []string `json:"exclude,omitempty"`
+	ValidateJSON bool `json:"validate_json,omitempty"`
 }
 type Config struct {
 	Listen   string           `json:"listen"`
@@ -276,6 +277,10 @@ func validRelative(s string) bool {
 	}
 	return true
 }
+func (e *Engine) requiresJSON(key string) bool {
+	name, _, _ := strings.Cut(key, "/")
+	return e.cfg.Scopes[name].ValidateJSON || strings.HasSuffix(strings.ToLower(key), ".json")
+}
 func (e *Engine) target(key string) (string, error) {
 	name, rel, ok := strings.Cut(key, "/")
 	s, exists := e.cfg.Scopes[name]
@@ -481,7 +486,7 @@ func (e *Engine) scan() error {
 			if err != nil {
 				return fmt.Errorf("read %s: %w", key, err)
 			}
-			if strings.HasSuffix(strings.ToLower(p), ".json") && !json.Valid(b) {
+			if e.requiresJSON(key) && !json.Valid(b) {
 				return fmt.Errorf("invalid JSON in %s", key)
 			}
 			total += len(b)
@@ -579,6 +584,7 @@ func (e *Engine) apply() error {
 			return err
 		}
 		if actual != v.Hash {
+			if !v.Deleted && e.requiresJSON(key) && !json.Valid(v.Data) { return fmt.Errorf("invalid JSON for %s", key) }
 			if err = e.beforeRemoteWrite(); err != nil { return err }
 			if v.Deleted {
 				if err = safePath(p, false); err != nil && !errors.Is(err, os.ErrNotExist) {
@@ -619,7 +625,7 @@ func (e *Engine) ingest(in map[string][]Version) error {
 			return errors.New("too many concurrent versions")
 		}
 		for _, v := range vs {
-			if !validVersion(v) || (!v.Deleted && strings.HasSuffix(strings.ToLower(k), ".json") && !json.Valid(v.Data)) {
+			if !validVersion(v) || (!v.Deleted && e.requiresJSON(k) && !json.Valid(v.Data)) {
 				return fmt.Errorf("invalid version for %s", k)
 			}
 		}
