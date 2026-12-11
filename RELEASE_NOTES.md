@@ -1,7 +1,7 @@
-# Zoraxy Mesh v0.1.0-alpha
+# Zoraxy Mesh v0.2.0-alpha
 
-Initial experimental replication engine by Adeel Ahmad. Supports certificate-pinned mutual TLS, opt-in file scopes, version-vector reconciliation, deletion propagation and a management UI. See README for installation and peer setup.
+Maintainer: Adeel Ahmad.
 
-**Test environments only:** live Zoraxy activation, automatic Cloudflare management, connector readiness gating, and native plugin integration testing are not complete. Back up configurations, use isolated directories, and do not synchronize live databases or credential-bearing files.
+Adds opt-in standalone activation, persistent restart obligation, connector drain and resume, loopback HTTP readiness checks and optional monitoring, JSON validation for Zoraxy proxy scopes, failure-path tests, and a Linux systemd deployment guide. Native plugin mode continues to replicate files with manual reload. The guide explains one-time Cloudflare tunnel replica setup and optional wildcard ingress.
 
-Linux and macOS binaries are built by CI. Verify downloads against SHA256SUMS.
+**Experimental only:** native integration and live Cloudflare deployments have not been verified. No automatic per-host Cloudflare DNS/API publication, database replication, distributed consensus or global atomic rollout. A single health probe does not prove every route is live. Use isolated tests and backups first. Verify binary hashes against SHA256SUMS.
