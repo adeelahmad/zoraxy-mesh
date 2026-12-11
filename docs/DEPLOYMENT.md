@@ -47,13 +47,29 @@ Edit /var/lib/zoraxy-mesh/config.json while Mesh is stopped. Set a real absolute
 }
 ```
 
-These commands are local administrator configuration, not peer-supplied commands. Run Mesh with a dedicated user that can read/write only selected scopes and operate only the named services, for example via a narrowly scoped systemd authorization policy. Do not grant access to Docker's socket or run an internet-facing management UI as root. The management UI listens on loopback and has no separate authentication; restrict local access. Use SSH port forwarding for remote administration. Restrict the peer port to trusted LAN/overlay hosts. Set state and config permissions to 0700/0600 and keep a separate backup.
+These commands are local administrator configuration, not peer-supplied commands. Run Mesh as the same unprivileged service account as Zoraxy, because replicated files are created with mode 0600. Determine that account with `systemctl show zoraxy.service -p User -p Group`. If Zoraxy runs as root, first migrate it to a dedicated non-root service account on a test deployment; do not install the example service unchanged. Restrict that account to the selected scopes and named services. Transfer ownership of the Mesh state directory to that account, including its existing identity and config files, before starting the systemd unit. Do not grant access to Docker's socket or run an internet-facing management UI as root. The management UI listens on loopback and has no separate authentication; restrict local access. Use SSH port forwarding for remote administration. Restrict the peer port to trusted LAN/overlay hosts. Set state and config permissions to 0700/0600 and keep a separate backup.
 
 For first seeding, use only one authoritative existing config directory, with clean scopes on joining nodes. Do not erase production directories to join; stage and back up first. Configure scopes before pairing. Add each peer's URL and separately verified SHA-256 certificate fingerprint through the dashboard at http://127.0.0.1:19444/ui/. Pair both directions.
 
 ## 3. Start as a service
 
-Copy deployments/zoraxy-mesh.service into /etc/systemd/system/zoraxy-mesh.service, adjust service user/group and permissions to fit your host, then run:
+Copy deployments/zoraxy-mesh.service into /etc/systemd/system/zoraxy-mesh.service, set User and Group to the actual non-root Zoraxy service account, and ensure that account owns the private Mesh state directory and can write the selected scopes. The unit intentionally uses `NoNewPrivileges=true`; use a narrowly scoped systemd authorization policy instead of sudo.
+
+For example, if your Zoraxy service runs as `zoraxy`, a Polkit-enabled system can authorize only the exact operations below. Install as `/etc/polkit-1/rules.d/49-zoraxy-mesh.rules` (root-owned) after reviewing service names:
+
+```javascript
+polkit.addRule(function(action, subject) {
+    if (action.id !== "org.freedesktop.systemd1.manage-units" || subject.user !== "zoraxy") return;
+    var unit = action.lookup("unit");
+    var verb = action.lookup("verb");
+    if ((unit === "zoraxy.service" && verb === "restart") ||
+        (unit === "cloudflared.service" && (verb === "start" || verb === "stop"))) {
+        return polkit.Result.YES;
+    }
+});
+```
+
+Confirm the authorization and service-account access on a disposable deployment before enabling Mesh. Then run:
 
 ```sh
 sudo systemctl daemon-reload
