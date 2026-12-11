@@ -1,0 +1,12 @@
+{
+  "repo_url": "https://github.com/adeelahmad/zoraxy-mesh",
+  "author": "Adeel Ahmad",
+  "contact": "https://github.com/adeelahmad",
+  "artifact_names": {
+    "linux_amd64": "zoraxy-mesh-linux-amd64",
+    "linux_arm64": "zoraxy-mesh-linux-arm64",
+    "linux_arm": "zoraxy-mesh-linux-arm",
+    "darwin_amd64": "zoraxy-mesh-darwin-amd64",
+    "darwin_arm64": "zoraxy-mesh-darwin-arm64"
+  }
+}
