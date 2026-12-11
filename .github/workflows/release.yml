@@ -30,8 +30,8 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          if gh release view v0.1.0-alpha >/dev/null 2>&1; then
+          if gh release view v0.2.0-alpha >/dev/null 2>&1; then
             echo "Release already exists; refusing to replace published assets."
             exit 0
           fi
-          gh release create v0.1.0-alpha dist/* --target "$GITHUB_SHA" --prerelease --title "Zoraxy Mesh v0.1.0-alpha" --notes-file RELEASE_NOTES.md
+          gh release create v0.2.0-alpha dist/* --target "$GITHUB_SHA" --prerelease --title "Zoraxy Mesh v0.2.0-alpha" --notes-file RELEASE_NOTES.md
