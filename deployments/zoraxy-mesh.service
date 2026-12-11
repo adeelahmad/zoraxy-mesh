@@ -5,8 +5,9 @@ Wants=network-online.target
 
 [Service]
 Type=simple
-User=zoraxy-mesh
-Group=zoraxy-mesh
+# Set to the actual non-root Zoraxy service account before installing.
+User=zoraxy
+Group=zoraxy
 ExecStart=/usr/local/bin/zoraxy-mesh -state /var/lib/zoraxy-mesh -ui-port 19444
 Restart=on-failure
 RestartSec=5s
