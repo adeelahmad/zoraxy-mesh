@@ -1,0 +1,18 @@
+[Unit]
+Description=Zoraxy Mesh replication and activation
+After=network-online.target zoraxy.service
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=zoraxy-mesh
+Group=zoraxy-mesh
+ExecStart=/usr/local/bin/zoraxy-mesh -state /var/lib/zoraxy-mesh -ui-port 19444
+Restart=on-failure
+RestartSec=5s
+UMask=0077
+NoNewPrivileges=true
+PrivateTmp=true
+
+[Install]
+WantedBy=multi-user.target
