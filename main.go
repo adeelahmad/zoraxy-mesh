@@ -76,6 +76,7 @@ type Engine struct {
 	lastError     string
 	trigger       chan struct{}
 	drained bool
+	monitorInitialized bool
 }
 
 func digest(b []byte) string { h := sha256.Sum256(b); return hex.EncodeToString(h[:]) }
@@ -768,7 +769,8 @@ func (e *Engine) cycle(ctx context.Context) {
 	defer e.mu.Unlock()
 	if err := e.scan(); err != nil { e.lastError = err.Error(); return }
 	if err := e.apply(); err != nil { e.lastError = err.Error(); return }
-	if err := e.activate(ctx); err != nil { e.lastError = err.Error() }
+	if err := e.activate(ctx); err != nil { e.lastError = err.Error(); return }
+	if err := e.monitor(ctx); err != nil { e.lastError = err.Error() }
 }
 func (e *Engine) run(ctx context.Context) {
 	for {
