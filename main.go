@@ -70,6 +70,7 @@ type State struct {
 	Restart  bool                 `json:"restart_required"`
 }
 type Engine struct {
+ activeListen string
 	mu            sync.Mutex
 	cfg           Config
 	state         State
@@ -879,12 +880,13 @@ func (e *Engine) servePeer() (net.Listener, *http.Server, error) {
 	if err != nil {
 		return nil, nil, err
 	}
-	s := &http.Server{Handler: http.HandlerFunc(e.peerHandler), ReadHeaderTimeout: 5 * time.Second, ReadTimeout: 25 * time.Second, WriteTimeout: 30 * time.Second, IdleTimeout: 15 * time.Second, MaxHeaderBytes: 8192}
+	e.activeListen = e.cfg.Listen
+ s := &http.Server{Handler: http.HandlerFunc(e.peerHandler), ReadHeaderTimeout: 5 * time.Second, ReadTimeout: 25 * time.Second, WriteTimeout: 30 * time.Second, IdleTimeout: 15 * time.Second, MaxHeaderBytes: 8192}
 	return tls.NewListener(l, cfg), s, nil
 }
 func main() {
 	if len(os.Args) > 1 && os.Args[1] == "-introspect" {
-		_ = json.NewEncoder(os.Stdout).Encode(map[string]any{"id": pluginID, "name": "Zoraxy Mesh", "author": "Adeel Ahmad", "url": "https://github.com/adeelahmad/zoraxy-mesh", "description": "Authenticated active-active configuration replication", "type": 1, "version_major": 0, "version_minor": 3, "version_patch": 0, "ui_path": "/ui", "permitted_api_endpoints": []any{}})
+		_ = json.NewEncoder(os.Stdout).Encode(map[string]any{"id": pluginID, "name": "Zoraxy Mesh", "author": "Adeel Ahmad", "url": "https://github.com/adeelahmad/zoraxy-mesh", "description": "Authenticated active-active configuration replication", "type": 1, "version_major": 0, "version_minor": 4, "version_patch": 0, "ui_path": "/ui", "permitted_api_endpoints": []any{}})
 		return
 	}
 	var port int
