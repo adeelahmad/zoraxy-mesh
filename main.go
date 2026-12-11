@@ -51,6 +51,7 @@ type Config struct {
 	Scopes   map[string]Scope `json:"scopes"`
 	Peers    []Peer           `json:"peers"`
 	Paused   bool             `json:"paused"`
+	Activation *Activation `json:"activation,omitempty"`
 }
 type Version struct {
 	Clock   map[string]uint64 `json:"clock"`
@@ -73,6 +74,7 @@ type Engine struct {
 	statuses      map[string]string
 	lastError     string
 	trigger       chan struct{}
+	drained bool
 }
 
 func digest(b []byte) string { h := sha256.Sum256(b); return hex.EncodeToString(h[:]) }
@@ -201,6 +203,7 @@ func validScopeName(s string) bool {
 	return true
 }
 func (e *Engine) validateConfig() error {
+	if err := e.cfg.Activation.validate(); err != nil { return err }
 	if e.cfg.Interval < 2 || e.cfg.Interval > 3600 {
 		return errors.New("interval must be 2..3600 seconds")
 	}
@@ -576,6 +579,7 @@ func (e *Engine) apply() error {
 			return err
 		}
 		if actual != v.Hash {
+			if err = e.beforeRemoteWrite(); err != nil { return err }
 			if v.Deleted {
 				if err = safePath(p, false); err != nil && !errors.Is(err, os.ErrNotExist) {
 					return err
@@ -754,6 +758,11 @@ func (e *Engine) cycle(ctx context.Context) {
 		}
 		e.mu.Unlock()
 	}
+	e.mu.Lock()
+	defer e.mu.Unlock()
+	if err := e.scan(); err != nil { e.lastError = err.Error(); return }
+	if err := e.apply(); err != nil { e.lastError = err.Error(); return }
+	if err := e.activate(ctx); err != nil { e.lastError = err.Error() }
 }
 func (e *Engine) run(ctx context.Context) {
 	for {
@@ -832,13 +841,15 @@ func (e *Engine) servePeer() (net.Listener, *http.Server, error) {
 }
 func main() {
 	if len(os.Args) > 1 && os.Args[1] == "-introspect" {
-		_ = json.NewEncoder(os.Stdout).Encode(map[string]any{"id": pluginID, "name": "Zoraxy Mesh", "author": "Zoraxy Mesh contributors", "description": "Authenticated active-active configuration replication", "type": 1, "version_major": 0, "version_minor": 1, "version_patch": 0, "ui_path": "/ui", "permitted_api_endpoints": []any{}})
+		_ = json.NewEncoder(os.Stdout).Encode(map[string]any{"id": pluginID, "name": "Zoraxy Mesh", "author": "Adeel Ahmad", "url": "https://github.com/adeelahmad/zoraxy-mesh", "description": "Authenticated active-active configuration replication", "type": 1, "version_major": 0, "version_minor": 2, "version_patch": 0, "ui_path": "/ui", "permitted_api_endpoints": []any{}})
 		return
 	}
 	var port int
+	native := false
 	args := os.Args[1:]
 	for i, a := range args {
 		if strings.HasPrefix(a, "-configure=") || a == "-configure" {
+			native = true
 			raw := strings.TrimPrefix(a, "-configure=")
 			if a == "-configure" && i+1 < len(args) {
 				raw = args[i+1]
@@ -874,6 +885,7 @@ func main() {
 	if err != nil {
 		log.Fatal(err)
 	}
+	if native && e.cfg.Activation != nil { log.Fatal("automatic activation requires standalone mode; do not enable native plugin simultaneously") }
 	l, peer, err := e.servePeer()
 	if err != nil {
 		log.Fatal(err)
