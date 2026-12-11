@@ -1,0 +1,32 @@
+[
+  {
+    "IconPath": "",
+    "PluginIntroSpect": {
+      "id": "net.zoraxy.mesh",
+      "name": "Zoraxy Mesh",
+      "author": "Adeel Ahmad",
+      "author_contact": "https://github.com/adeelahmad",
+      "description": "Authenticated peer-to-peer configuration synchronization (experimental alpha; native reload requires manual action).",
+      "url": "https://github.com/adeelahmad/zoraxy-mesh",
+      "type": 1,
+      "version_major": 0,
+      "version_minor": 3,
+      "version_patch": 0,
+      "static_capture_paths": null,
+      "static_capture_ingress": "",
+      "dynamic_capture_sniff": "",
+      "dynamic_capture_ingress": "",
+      "ui_path": "/ui",
+      "subscription_path": "",
+      "subscriptions_events": null,
+      "permitted_api_endpoints": []
+    },
+    "DownloadURLs": {
+      "linux_amd64": "https://github.com/adeelahmad/zoraxy-mesh/releases/download/v0.3.0-alpha/zoraxy-mesh-linux-amd64",
+      "linux_arm64": "https://github.com/adeelahmad/zoraxy-mesh/releases/download/v0.3.0-alpha/zoraxy-mesh-linux-arm64",
+      "linux_arm": "https://github.com/adeelahmad/zoraxy-mesh/releases/download/v0.3.0-alpha/zoraxy-mesh-linux-arm",
+      "darwin_amd64": "https://github.com/adeelahmad/zoraxy-mesh/releases/download/v0.3.0-alpha/zoraxy-mesh-darwin-amd64",
+      "darwin_arm64": "https://github.com/adeelahmad/zoraxy-mesh/releases/download/v0.3.0-alpha/zoraxy-mesh-darwin-arm64"
+    }
+  }
+]
