@@ -22,11 +22,12 @@ type Activation struct {
  HealthHost string `json:"health_host,omitempty"`
  HealthStatus int `json:"health_status,omitempty"`
  TimeoutSeconds int `json:"timeout_seconds,omitempty"`
+ MonitorConnector bool `json:"monitor_connector,omitempty"`
 }
 
 func (a *Activation) validate() error {
  if a == nil { return nil }
- if len(a.Reload)==0 || (len(a.Drain)==0)!=(len(a.Resume)==0) {
+ if len(a.Reload)==0 || (len(a.Drain)==0)!=(len(a.Resume)==0) || (a.MonitorConnector && len(a.Drain)==0) {
   return errors.New("activation requires reload and paired drain/resume commands")
  }
  for _, cmd := range [][]string{a.Drain,a.Reload,a.Resume} {
@@ -53,6 +54,16 @@ func (a *Activation) command(ctx context.Context, argv []string) error {
  cmd.Stdout=io.Discard
  cmd.Stderr=io.Discard
  if err:=cmd.Run(); err!=nil { return fmt.Errorf("local activation command %s: %w",filepath.Base(argv[0]),err) }
+ return nil
+}
+
+func (a *Activation) probe(ctx context.Context) error {
+ client:=&http.Client{Timeout:3*time.Second,Transport:&http.Transport{Proxy:nil,DisableKeepAlives:true},CheckRedirect:func(*http.Request,[]*http.Request)error{return http.ErrUseLastResponse}}
+ req,err:=http.NewRequestWithContext(ctx,"GET",a.HealthURL,nil)
+ if err!=nil{return err}
+ if a.HealthHost!=""{req.Host=a.HealthHost}
+ res,err:=client.Do(req);if err!=nil{return err};defer res.Body.Close()
+ status:=a.HealthStatus;if status==0{status=200};if res.StatusCode!=status{return fmt.Errorf("local readiness returned %d; expected %d",res.StatusCode,status)}
  return nil
 }
 
@@ -100,7 +111,34 @@ func (e *Engine) activate(ctx context.Context) error {
  if err:=a.health(ctx);err!=nil{return err}
  if err:=a.command(ctx,a.Resume);err!=nil{e.drained=false;return err}
  e.drained=false
+ e.monitorInitialized=true
  e.state.Restart=false
  if err:=e.persist();err!=nil{e.state.Restart=true;return err}
+ return nil
+}
+
+// Optional runtime monitor: a disconnected local origin should not keep a
+// connector advertising a functioning service. This is local, not consensus.
+func (e *Engine) monitor(ctx context.Context) error {
+ a:=e.cfg.Activation
+ if a==nil||!a.MonitorConnector||e.state.Restart||e.cfg.Paused{return nil}
+ if !e.monitorInitialized {
+  if !e.drained {
+   if err:=a.command(ctx,a.Drain);err!=nil{return err}
+   e.drained=true
+  }
+  e.monitorInitialized=true
+ }
+ if err:=a.probe(ctx);err!=nil {
+  if !e.drained {
+   if drainErr:=a.command(ctx,a.Drain);drainErr!=nil{return fmt.Errorf("readiness failed; connector drain also failed: %w",drainErr)}
+   e.drained=true
+  }
+  return fmt.Errorf("connector drained: %w",err)
+ }
+ if e.drained {
+  if err:=a.command(ctx,a.Resume);err!=nil{e.monitorInitialized=false; e.drained=false;return err}
+  e.drained=false
+ }
  return nil
 }
