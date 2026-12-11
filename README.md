@@ -1,4 +1,4 @@
-# Zoraxy Mesh v0.3.0-alpha
+# Zoraxy Mesh v0.4.0-alpha
 
 Maintained by Adeel Ahmad ([@adeelahmad](https://github.com/adeelahmad)).
 
@@ -55,3 +55,7 @@ References:
 - https://github.com/tobychui/zoraxy/blob/main/src/config.go
 - https://github.com/fcannizzaro/zoraxy-cloudflare-tunnel
 - https://developers.cloudflare.com/cloudflare-one/networks/connectors/cloudflare-tunnel/configure-tunnels/tunnel-availability/deploy-replicas/
+
+## Peer listener
+
+Select a local interface IP, All IPv4 interfaces, or All interfaces (IPv6/dual-stack where supported) in the plugin dashboard. Set the port, save, then restart the plugin. The management UI remains loopback-only. Restrict the peer port to trusted networks. The dashboard distinguishes a saved binding from the active listener.
