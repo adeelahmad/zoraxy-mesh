@@ -1,4 +1,4 @@
-# Zoraxy Mesh v0.2.0-alpha
+# Zoraxy Mesh v0.3.0-alpha
 
 Maintained by Adeel Ahmad ([@adeelahmad](https://github.com/adeelahmad)).
 
@@ -13,7 +13,7 @@ Place the resulting executable in `plugins/zoraxy-mesh/zoraxy-mesh` (adjust the 
 
 ## Setup
 
-The first start creates `mesh-state/config.json` beside the executable (override using `ZORAXY_MESH_STATE`). Stop the plugin before editing this file. Start with an isolated test directory and backups. Configure the listener on each node's LAN/overlay address, never publish it to the internet, and allow the port only from trusted mesh nodes. Publish that TCP port from the container if necessary. Scope names must be identical on participating nodes; absolute roots may differ. A scope is opt-in locally, and all authenticated peers can read all enabled scopes. Only pair mutually trusted administrators/nodes; revoking one peer does not revoke copies held by other nodes. Never configure directories containing executable content or secrets unless explicitly intended. The mesh identity and state must stay local, private and backed up.
+The first start creates `mesh-state/config.json` beside the executable (override using `ZORAXY_MESH_STATE`). Stop the plugin before editing this file. Start with an isolated test directory and backups. Configure the listener on each node's LAN/overlay address, never publish it to the internet, and allow the port only from trusted mesh nodes. Publish that TCP port from the container if necessary. Scope names must be identical on participating nodes; absolute roots may differ. A scope is opt-in locally, and all authenticated peers can read enabled scopes unless peer_fingerprints restricts sharing. Only pair mutually trusted administrators/nodes; revoking one peer does not revoke copies held by other nodes. Never configure directories containing executable content or secrets unless explicitly intended. The mesh identity and state must stay local, private and backed up.
 
 Example for a **test directory** (create the directory first, use its physical absolute path, without symlinks):
 
@@ -21,7 +21,7 @@ Example for a **test directory** (create the directory first, use its physical a
 {"listen":"0.0.0.0:19443","interval_seconds":5,"scopes":{"proxy":{"root":"/srv/mesh-test/proxy","extensions":[".config",".json"],"exclude":["root.config"]}},"peers":[],"paused":false}
 ```
 
-Run on two nodes, exchange the dashboard's SHA-256 certificate fingerprints through a trusted channel, and add each other's `https://LAN-IP:19443` address and verified fingerprint. Pair both directions. For more nodes, pair each with multiple others for redundant transitive propagation. One node also works with no peers. To seed an existing cluster, use a single source with the other scoped directories initially empty (in a test environment), otherwise differing initial files are treated as concurrent changes. Do not reset state or reuse a scope name for different data. Use a dedicated scope per plugin when desired. To test Cloudflare plugin configuration, use a sanitized copy first, not a live credential-bearing file.
+Run on two nodes, exchange the dashboard's SHA-256 certificate fingerprints through a trusted channel, and add each other's `https://LAN-IP:19443` address and verified fingerprint. Pair both directions. For more nodes, pair each with multiple others for redundant transitive propagation. One node also works with no peers. To seed an existing cluster, use a single source with the other scoped directories initially empty (in a test environment), otherwise differing initial files are treated as concurrent changes. Do not reset state or reuse a scope name for different data. Use a dedicated scope per plugin when desired. To opt into plugin configuration, see the exact-file example below. Test using dummy credentials first.
 
 ## Replication behavior
 
@@ -31,7 +31,24 @@ Every five seconds by default, scan configured paths, detect create/update/delet
 
 Zoraxy stores HTTP proxy rules in hostname-based `.config` files. Locate the actual directory in your version and use a dedicated scope. File replication alone does not activate a live rule. The UI flags changes requiring manual reload; do not assume a file write is a successful proxy deployment. Standalone v0.2 can perform a locally configured restart and readiness probe; verify this against your installed Zoraxy version before production; keep databases, node UUID, listener bindings, local credentials, logs, and plugin binaries outside shared scopes. Avoid editing the same configuration files directly while the runtime is writing them. Do not use on live deployments without backup/testing.
 
-For Cloudflare, configure one remotely managed tunnel UUID, and run one connector per eligible host using its tunnel token. All replicas must route to an equivalent local Zoraxy listener. Keep connector-specific settings and account-wide management API tokens local; distribute credentials separately. Existing fcannizzaro/zoraxy-cloudflare-tunnel plugin manages a single remote tunnel and stores API credentials in `cloudflare-tunnel.json`; do not blindly replicate the entire file. A future Cloudflare-specific adapter must synchronize only shared desired fields, preserve local fields, coordinate one writer for Cloudflare API updates, and only allow connector traffic once the local proxy configuration is activated. Cloudflare replica availability does not check each local application's readiness; health-based routing requires an additional mechanism. Backend application HA is separate.
+## Optional plugin configuration sync
+
+Add a scope for each plugin you want to share. Example scope entry (use the actual existing directory on each node):
+
+```json
+"cloudflare": {
+  "root": "/opt/zoraxy/plugin/cloudflare-tunnel",
+  "extensions": [".json"],
+  "files": ["cloudflare-tunnel.json"],
+  "validate_json": true
+}
+```
+
+This copies the selected file, including any credentials it contains, over authenticated TLS. Nothing is shared unless its scope is enabled. All paired nodes are trusted by default; optionally add `peer_fingerprints` (an array of approved SHA-256 peer fingerprints) to narrow that scope's send/receive permissions. Configure matching scope names and equivalent local origin settings. Do not share Mesh identity, binaries, logs or unrelated plugin files. Credential contents are stored in private local state (0600), not encrypted at rest. Revocation does not erase previously copied credentials. Use least-privilege tokens and rotate if a node is removed. The existing Cloudflare plugin performs its own Cloudflare API operations; this synchronizer never creates DNS records or tunnels. Existing individual or wildcard DNS records work with replicas of the same tunnel. Restart or reload the affected plugin if it does not reread configuration automatically; native integration and live Cloudflare replicas remain untested.
+
+## Router footprint
+
+Single dependency-free Go binary; use the stripped Linux ARM64 release for compatible GL-BE6500/OpenWrt installations (verify architecture locally). No external database, bundled Syncthing, cloudflared, or DNS client. Idle scans no longer rewrite unchanged state on flash. State still retains current file contents, unresolved conflicts and tombstones; select only necessary files. Release CI reports each binary's actual byte count. Build locally with `CGO_ENABLED=0 GOOS=linux GOARCH=arm64 go build -trimpath -ldflags="-s -w" -o zoraxy-mesh .`. No router benchmark or installation has been verified.
 
 References:
 - https://zoraxy.aroz.org/plugins/html/

@@ -1,6 +1,7 @@
 package main
 
 import (
+	"bytes"
 	"context"
 	"crypto/ed25519"
 	"crypto/rand"
@@ -45,6 +46,8 @@ type Scope struct {
 	Extensions []string `json:"extensions"`
 	Exclude    []string `json:"exclude,omitempty"`
 	ValidateJSON bool `json:"validate_json,omitempty"`
+	Files []string `json:"files,omitempty"`
+	PeerFingerprints []string `json:"peer_fingerprints,omitempty"`
 }
 type Config struct {
 	Listen   string           `json:"listen"`
@@ -245,6 +248,12 @@ func (e *Engine) validateConfig() error {
 				return fmt.Errorf("invalid exclusion %s", x)
 			}
 		}
+		for _, x := range s.Files {
+			if !validRelative(x) { return fmt.Errorf("invalid selected file %s", x) }
+		}
+		for _, id := range s.PeerFingerprints {
+			if !validID(id) { return fmt.Errorf("invalid scope peer fingerprint") }
+		}
 		s.Root = r
 		e.cfg.Scopes[n] = s
 	}
@@ -287,6 +296,11 @@ func (e *Engine) target(key string) (string, error) {
 	s, exists := e.cfg.Scopes[name]
 	if !ok || !exists || !validRelative(rel) {
 		return "", errors.New("path outside configured scope")
+	}
+	if len(s.Files) != 0 {
+		found := false
+		for _, x := range s.Files { if rel == x { found = true; break } }
+		if !found { return "", errors.New("file not selected") }
 	}
 	for _, x := range s.Exclude {
 		if rel == x || strings.HasPrefix(rel, x+"/") {
@@ -443,7 +457,16 @@ func (e *Engine) localVersion(key string, b []byte, del bool) {
 	e.state.Baseline[key] = v.Hash
 	delete(e.state.Pending, key)
 }
-func (e *Engine) persist() error { return writeJSON(filepath.Join(e.dir, "state.json"), e.state) }
+func (e *Engine) persist() error {
+	b, err := json.Marshal(e.state)
+	if err != nil { return err }
+	if len(b) > maxState { return errors.New("state size limit exceeded") }
+	p := filepath.Join(e.dir, "state.json")
+	old, err := os.ReadFile(p)
+	if err == nil && bytes.Equal(old, b) { return nil }
+	if err != nil && !errors.Is(err, os.ErrNotExist) { return err }
+	return atomicWrite(p, b, 0600)
+}
 func (e *Engine) scan() error {
 	if e.cfg.Paused {
 		return nil
@@ -679,6 +702,23 @@ func (e *Engine) trusted(id string) bool {
 	}
 	return false
 }
+// A scope is explicitly enabled locally. Optional fingerprints narrow its sharing
+// to a subset of already authenticated peers.
+func (e *Engine) scopeAllowsPeer(key, id string) bool {
+	name, _, _ := strings.Cut(key, "/")
+	s, ok := e.cfg.Scopes[name]
+	if !ok || !e.trusted(id) { return false }
+	if len(s.PeerFingerprints) == 0 { return true }
+	for _, p := range s.PeerFingerprints { if p == id { return true } }
+	return false
+}
+func (e *Engine) filterPeerRecords(in map[string][]Version, id string) map[string][]Version {
+	out := make(map[string][]Version)
+	for key, versions := range in {
+		if _, err := e.target(key); err == nil && e.scopeAllowsPeer(key, id) { out[key] = versions }
+	}
+	return out
+}
 func (e *Engine) peerHandler(w http.ResponseWriter, r *http.Request) {
 	if r.Method != "GET" || r.URL.Path != "/v1/state" {
 		http.NotFound(w, r)
@@ -700,12 +740,7 @@ func (e *Engine) peerHandler(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	w.Header().Set("Content-Type", "application/json")
-	out := map[string][]Version{}
-	for key, versions := range e.state.Records {
-		if _, err := e.target(key); err == nil {
-			out[key] = versions
-		}
-	}
+	out := e.filterPeerRecords(e.state.Records, digest(r.TLS.PeerCertificates[0].Raw))
 	_ = json.NewEncoder(w).Encode(out)
 }
 func (e *Engine) pull(ctx context.Context, p Peer) (map[string][]Version, error) {
@@ -755,7 +790,7 @@ func (e *Engine) cycle(ctx context.Context) {
 				err = e.scan()
 			}
 			if err == nil {
-				err = e.ingest(m)
+				err = e.ingest(e.filterPeerRecords(m, p.Fingerprint))
 			}
 			if err != nil {
 				e.statuses[p.Fingerprint] = err.Error()
@@ -849,7 +884,7 @@ func (e *Engine) servePeer() (net.Listener, *http.Server, error) {
 }
 func main() {
 	if len(os.Args) > 1 && os.Args[1] == "-introspect" {
-		_ = json.NewEncoder(os.Stdout).Encode(map[string]any{"id": pluginID, "name": "Zoraxy Mesh", "author": "Adeel Ahmad", "url": "https://github.com/adeelahmad/zoraxy-mesh", "description": "Authenticated active-active configuration replication", "type": 1, "version_major": 0, "version_minor": 2, "version_patch": 0, "ui_path": "/ui", "permitted_api_endpoints": []any{}})
+		_ = json.NewEncoder(os.Stdout).Encode(map[string]any{"id": pluginID, "name": "Zoraxy Mesh", "author": "Adeel Ahmad", "url": "https://github.com/adeelahmad/zoraxy-mesh", "description": "Authenticated active-active configuration replication", "type": 1, "version_major": 0, "version_minor": 3, "version_patch": 0, "ui_path": "/ui", "permitted_api_endpoints": []any{}})
 		return
 	}
 	var port int

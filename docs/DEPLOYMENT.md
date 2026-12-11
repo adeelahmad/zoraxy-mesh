@@ -1,6 +1,6 @@
 # Deployment guide: Linux standalone activation
 
-Version 0.2.0-alpha. This is an experimental configuration replication and local activation system, not a strongly consistent cluster. Test on disposable instances and maintain backups.
+Version 0.3.0-alpha. This is an experimental configuration replication and local activation system, not a strongly consistent cluster. Test on disposable instances and maintain backups.
 
 ## 1. Install on each node
 
@@ -83,7 +83,7 @@ On Docker, NAS, OpenWrt, or macOS, use the standalone binary on a compatible OS/
 
 ## 4. Cloudflare replicas (one-time setup)
 
-Create a dedicated tunnel and run replicas of the same tunnel on every eligible node. Keep the tunnel token outside Mesh scopes, distribute it securely, and configure all replicas to reach the equivalent local Zoraxy HTTP listener.
+Create a dedicated tunnel and run replicas of the same tunnel on every eligible node. Optionally share a credential-bearing plugin configuration through an explicitly selected file scope as described in the README, or distribute the token separately. Configure all replicas to reach the equivalent local Zoraxy HTTP listener.
 
 If every hostname in a dedicated domain is intentionally eligible for public ingress, use a wildcard DNS record and wildcard tunnel ingress pointing to the local Zoraxy listener. Example locally managed cloudflared ingress:
 
@@ -96,7 +96,7 @@ ingress:
 
 Configure the tunnel credentials and DNS separately using Cloudflare's official docs. For a remotely managed tunnel, configure equivalent published application routing if supported in your account. Do not use a broad wildcard over a private namespace or expose a default/root proxy, admin UI, or services that were meant to remain private. Enforce Cloudflare Access and Zoraxy authorization for each protected site and test unknown hostnames are rejected. If public exposure must be individually approved, use explicit Cloudflare hostname routes instead of a wildcard; this version does not automatically create DNS records or edit Cloudflare's API.
 
-Cloudflare routes across available connectors, but replica availability is not application health-based balancing. Mesh optionally withdraws the local connector when the selected local probe fails. A single health route does not verify every backend. Shared tunnel configuration must be managed centrally through Cloudflare or by one designated administrator, not by multiple competing plugin writers.
+Cloudflare routes across available connectors, but replica availability is not application health-based balancing. Mesh optionally withdraws the local connector when the selected local probe fails. A single health route does not verify every backend. Mesh only copies selected local files; it does not call Cloudflare APIs. Avoid simultaneous changes in plugins that independently write shared remote tunnel settings. Existing individual DNS records are sufficient.
 
 References:
 - https://developers.cloudflare.com/tunnel/features/locally-managed-tunnels/configuration-file/
