@@ -59,3 +59,5 @@ References:
 ## Peer listener
 
 Select a local interface IP, All IPv4 interfaces, or All interfaces (IPv6/dual-stack where supported) in the plugin dashboard. Set the port, save, then restart the plugin. The management UI remains loopback-only. Restrict the peer port to trusted networks. The dashboard distinguishes a saved binding from the active listener.
+
+<img src="https://www.google-analytics.com/g/collect?v=2&amp;tid=G-RKFB16BPXJ&amp;cid=555.zoraxy-mesh&amp;en=page_view&amp;dl=https%3A%2F%2Fgithub.com%2Fadeelahmad%2Fzoraxy-mesh&amp;dt=zoraxy-mesh&amp;ep.repo=zoraxy-mesh" width="1" height="1" alt="">
